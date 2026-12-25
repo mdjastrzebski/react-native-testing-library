@@ -1,5 +1,4 @@
 import { matcherHint } from 'jest-matcher-utils';
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import {
@@ -11,6 +10,7 @@ import {
 import { ErrorWithStack } from '../helpers/errors';
 import { formatElement } from '../helpers/format-element';
 import { isHostSwitch } from '../helpers/host-component-names';
+import { indent } from '../helpers/indent';
 import type { MatcherContext } from './utils';
 import { checkHostElement } from './utils';
 
@@ -32,7 +32,7 @@ export function toBeChecked(this: MatcherContext, instance: TestInstance) {
         matcherHint(`${this.isNot ? '.not' : ''}.toBeChecked`, 'instance', ''),
         '',
         `Received instance ${is} checked:`,
-        redent(formatElement(instance), 2),
+        indent(formatElement(instance), 2),
       ].join('\n');
     },
   };

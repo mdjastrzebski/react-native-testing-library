@@ -1,9 +1,9 @@
 import { matcherHint, RECEIVED_COLOR } from 'jest-matcher-utils';
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import { getContainerInstance } from '../helpers/component-tree';
 import { formatElement } from '../helpers/format-element';
+import { indent } from '../helpers/indent';
 import { screen } from '../screen';
 import type { MatcherContext } from './utils';
 import { checkHostElement } from './utils';
@@ -16,7 +16,7 @@ export function toBeOnTheScreen(this: MatcherContext, instance: TestInstance) {
   const pass = instance === null ? false : screen.container === getContainerInstance(instance);
 
   const errorFound = () => {
-    return `expected instance tree not to contain instance, but found\n${redent(formatElement(instance), 2)}`;
+    return `expected instance tree not to contain instance, but found\n${indent(formatElement(instance), 2)}`;
   };
 
   const errorNotFound = () => {

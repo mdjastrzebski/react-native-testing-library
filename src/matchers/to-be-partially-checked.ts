@@ -1,10 +1,10 @@
 import { matcherHint } from 'jest-matcher-utils';
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import { computeAriaChecked, getRole, isAccessibilityElement } from '../helpers/accessibility';
 import { ErrorWithStack } from '../helpers/errors';
 import { formatElement } from '../helpers/format-element';
+import { indent } from '../helpers/indent';
 import type { MatcherContext } from './utils';
 import { checkHostElement } from './utils';
 
@@ -26,7 +26,7 @@ export function toBePartiallyChecked(this: MatcherContext, instance: TestInstanc
         matcherHint(`${this.isNot ? '.not' : ''}.toBePartiallyChecked`, 'instance', ''),
         '',
         `Received instance ${is} partially checked:`,
-        redent(formatElement(instance), 2),
+        indent(formatElement(instance), 2),
       ].join('\n');
     },
   };

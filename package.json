@@ -58,8 +58,7 @@
   "dependencies": {
     "jest-matcher-utils": "^30.4.1",
     "picocolors": "^1.1.1",
-    "pretty-format": "^30.4.1",
-    "redent": "^3.0.0"
+    "pretty-format": "^30.4.1"
   },
   "peerDependencies": {
     "jest": ">=29.0.0",

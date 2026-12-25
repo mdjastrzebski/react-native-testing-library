@@ -1,9 +1,9 @@
 import { matcherHint } from 'jest-matcher-utils';
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import { computeAriaDisabled } from '../helpers/accessibility';
 import { formatElement } from '../helpers/format-element';
+import { indent } from '../helpers/indent';
 import type { MatcherContext } from './utils';
 import { checkHostElement } from './utils';
 
@@ -20,7 +20,7 @@ export function toBeDisabled(this: MatcherContext, instance: TestInstance) {
         matcherHint(`${this.isNot ? '.not' : ''}.toBeDisabled`, 'instance', ''),
         '',
         `Received instance ${is} disabled:`,
-        redent(formatElement(instance), 2),
+        indent(formatElement(instance), 2),
       ].join('\n');
     },
   };
@@ -39,7 +39,7 @@ export function toBeEnabled(this: MatcherContext, instance: TestInstance) {
         matcherHint(`${this.isNot ? '.not' : ''}.toBeEnabled`, 'instance', ''),
         '',
         `Received instance ${is} enabled:`,
-        redent(formatElement(instance), 2),
+        indent(formatElement(instance), 2),
       ].join('\n');
     },
   };

@@ -44,6 +44,22 @@ test('toHaveDisplayValue() on non-matching display value', async () => {
   `);
 });
 
+test('toHaveDisplayValue() error message shows leading spaces', async () => {
+  await render(<TextInput testID="text-input" value="John" />);
+
+  const textInput = screen.getByTestId('text-input');
+  const keepSpaces = (text: string) => text;
+  expect(() => expect(textInput).toHaveDisplayValue('  John', { normalizer: keepSpaces }))
+    .toThrowErrorMatchingInlineSnapshot(`
+    "expect(instance).toHaveDisplayValue()
+
+    Expected instance to have display value:
+        John
+    Received:
+      John"
+  `);
+});
+
 test("toHaveDisplayValue() on non-'TextInput' elements", async () => {
   await render(<View testID="view" />);
 

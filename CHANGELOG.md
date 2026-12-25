@@ -44,6 +44,8 @@ with v14.
   `skipLibCheck: false`).
 - Matchers on `expect` from `@jest/globals` no longer fail type-checking with `TS2339` when
   another library also adds matchers to `expect` (e.g. `expo-router/testing-library`).
+- Matcher error messages keep the leading spaces of expected and received text. Before, `'  John'`
+  and `'John'` looked the same in the message when a custom `normalizer` kept the spaces.
 
 ## 14.1.0
 

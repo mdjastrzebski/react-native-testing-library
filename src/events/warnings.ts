@@ -1,10 +1,10 @@
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import { getConfig } from '../config';
 import { computeAriaDisabled } from '../helpers/accessibility';
 import { formatElement, formatJson } from '../helpers/format-element';
 import { isHostTextInput } from '../helpers/host-component-names';
+import { indent } from '../helpers/indent';
 import { logger } from '../helpers/logger';
 import { isEditableTextInput } from '../helpers/text-input';
 import { getEventHandlerName, normalizeEventType } from './handler';
@@ -63,7 +63,7 @@ export const UNMOUNTED_ELEMENT_HINT = 'Query the element again after the update 
 export function warnAboutBubblingDirectEvent(eventType: string, owner: TestInstance) {
   logger.warn(
     `fireEvent: "${eventType}" does not bubble in React Native. fireEvent will stop bubbling it in the next major version. ` +
-      `Fire it on:\n\n${redent(formatElement(owner), 2)}`,
+      `Fire it on:\n\n${indent(formatElement(owner), 2)}`,
   );
 }
 
@@ -74,9 +74,9 @@ export function logEventWarning({ message, elements, pointerEventsBlockers = [] 
   const elementBlocks = elements
     .map((element) => element.toJSON())
     .filter((json) => json != null)
-    .map((json) => redent(formatJson(json), 2));
+    .map((json) => indent(formatJson(json), 2));
   const blockersWithoutChildren = [...new Set(pointerEventsBlockers)].map((blocker) =>
-    redent(formatElement(blocker), 2),
+    indent(formatElement(blocker), 2),
   );
   const blockerSection =
     blockersWithoutChildren.length > 0 ? ['Blocked by:', ...blockersWithoutChildren] : [];

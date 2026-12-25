@@ -6,10 +6,10 @@ import {
   RECEIVED_COLOR,
   stringify,
 } from 'jest-matcher-utils';
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import { isTestInstance } from '../helpers/component-tree';
+import { indent } from '../helpers/indent';
 
 export interface MatcherContext {
   readonly isNot?: boolean;
@@ -75,8 +75,8 @@ type LabeledValue = {
 export function formatMessage(matcher: string, expected: LabeledValue, received: LabeledValue) {
   return [
     `${matcher}\n`,
-    `${expected.label}:\n${EXPECTED_COLOR(redent(formatValue(expected.value), 2))}`,
-    `${received.label}:\n${RECEIVED_COLOR(redent(formatValue(received.value), 2))}`,
+    `${expected.label}:\n${EXPECTED_COLOR(indent(formatValue(expected.value), 2))}`,
+    `${received.label}:\n${RECEIVED_COLOR(indent(formatValue(received.value), 2))}`,
   ].join('\n');
 }
 

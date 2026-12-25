@@ -1,8 +1,8 @@
 import { matcherHint, RECEIVED_COLOR } from 'jest-matcher-utils';
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import { formatElement } from '../helpers/format-element';
+import { indent } from '../helpers/indent';
 import type { MatcherContext } from './utils';
 import { checkHostElement } from './utils';
 
@@ -28,9 +28,9 @@ export function toContainElement(
       return [
         matcherHint(`${this.isNot ? '.not' : ''}.toContainElement`, 'container', 'instance'),
         '',
-        RECEIVED_COLOR(`${redent(formatElement(container), 2)} ${
+        RECEIVED_COLOR(`${indent(formatElement(container), 2)} ${
           this.isNot ? '\n\ncontains:\n\n' : '\n\ndoes not contain:\n\n'
-        } ${redent(formatElement(instance), 2)}
+        } ${indent(formatElement(instance), 2)}
         `),
       ].join('\n');
     },

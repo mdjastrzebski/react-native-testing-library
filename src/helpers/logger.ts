@@ -1,7 +1,8 @@
 import * as nodeConsole from 'node:console';
 import * as nodeUtil from 'node:util';
 import pc from 'picocolors';
-import redent from 'redent';
+
+import { indent } from './indent';
 
 export const _console = {
   debug: nodeConsole.debug,
@@ -34,6 +35,6 @@ export const logger = {
 
 function formatMessage(symbol: string, message: unknown, ...args: unknown[]) {
   const formatted = nodeUtil.format(message, ...args);
-  const indented = redent(formatted, 4);
+  const indented = indent(formatted, 4);
   return `  ${symbol} ${indented.trimStart()}\n`;
 }

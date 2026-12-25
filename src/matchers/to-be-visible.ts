@@ -1,12 +1,12 @@
 import { matcherHint } from 'jest-matcher-utils';
 import { StyleSheet } from 'react-native';
-import redent from 'redent';
 import type { TestInstance } from 'test-renderer';
 
 import { isHiddenFromAccessibility } from '../helpers/accessibility';
 import { formatElement } from '../helpers/format-element';
 import { isHostModal } from '../helpers/host-component-names';
 import { getHostProps } from '../helpers/host-props';
+import { indent } from '../helpers/indent';
 import type { MatcherContext } from './utils';
 import { checkHostElement } from './utils';
 
@@ -23,7 +23,7 @@ export function toBeVisible(this: MatcherContext, instance: TestInstance) {
         matcherHint(`${this.isNot ? '.not' : ''}.toBeVisible`, 'instance', ''),
         '',
         `Received instance ${is} visible:`,
-        redent(formatElement(instance), 2),
+        indent(formatElement(instance), 2),
       ].join('\n');
     },
   };
