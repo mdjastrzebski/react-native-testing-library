@@ -35,14 +35,10 @@ try {
 
 console.log('Running update-deps codemod tests...\n');
 try {
-  execFileSync(
-    'node',
-    ['--import', 'tsx/esm', join(rootDir, 'codemods/v14-update-deps/scripts/test.js')],
-    {
-      cwd: rootDir,
-      stdio: 'inherit',
-    },
-  );
+  execFileSync('node', [join(rootDir, 'codemods/v14-update-deps/scripts/test.js')], {
+    cwd: rootDir,
+    stdio: 'inherit',
+  });
   console.log('\n✅ Update-deps codemod tests passed\n');
 } catch (error) {
   console.error('\n❌ Update-deps codemod tests failed');
