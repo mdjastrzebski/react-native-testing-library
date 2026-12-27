@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > Never run git commands that create commits, push, or modify the index/history. The human stages and commits. See [Agent rules](#agent-rules).
 
-- Package manager: `pnpm` (`pnpm@12.30.1`)
+- Package manager: `pnpm` (`pnpm@12.31.0`)
 - Common commands:
   - `pnpm test`
   - `pnpm test:ci`
