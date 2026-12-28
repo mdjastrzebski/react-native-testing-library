@@ -30,6 +30,7 @@ connectTestRunner({
 const packages = [...findReactNativePackages(process.cwd()), ...readList('RNTL_PACKAGES')];
 const runtime = installRuntime({
   jest,
+  jestResolver: process.env.RNTL_JEST_RESOLVER,
   jestSetupFiles: readList('RNTL_JEST_SETUP_FILES'),
   packages,
   platform: process.env.RNTL_PLATFORM ?? 'ios',

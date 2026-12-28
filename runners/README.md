@@ -23,3 +23,9 @@ preload = ["@testing-library/react-native/runners/bun.js"]
 - `pnpm test:vitest`: all tests pass. Three files that need Jest are excluded.
 - `pnpm test:bun`: 20 tests fail, because of differences in the `expect`, snapshots, timers and module
   reset of Bun. Bun also adds two entries to the `.snap` files. Do not commit them.
+
+## Reanimated
+
+Reanimated has a Jest resolver that selects files without native code. Set
+`jestResolver: 'react-native-reanimated/jest/resolver'` in the Vitest plugin, or the
+`RNTL_JEST_RESOLVER` environment variable for Bun.

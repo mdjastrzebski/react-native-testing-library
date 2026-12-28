@@ -23,11 +23,12 @@ const FAKE_TIMERS = [
 /**
  * Vitest plugin that runs React Native tests in Node.
  *
- * @param {{ jestSetupFiles?: string[], packages?: string[], platform?: 'ios' | 'android' }} [options]
+ * @param {{ jestResolver?: string, jestSetupFiles?: string[], packages?: string[], platform?: 'ios' | 'android' }} [options]
  * `packages` adds packages that the plugin does not find: it finds each package with a peer
  * dependency on `react-native`. `jestSetupFiles` are the Jest setup files of these packages.
  */
 export function reactNative({
+  jestResolver,
   jestSetupFiles = [],
   packages: extraPackages = [],
   platform = 'ios',
@@ -58,7 +59,7 @@ export function reactNative({
     config(config) {
       const projectRoot = config.root ?? process.cwd();
       const packages = [...managedPackages.findReactNativePackages(projectRoot), ...extraPackages];
-      resolver = runtime.createResolver({ packages, platform, projectRoot });
+      resolver = runtime.createResolver({ jestResolver, packages, platform, projectRoot });
 
       // Vite adds the returned arrays at the end, but this setup file must run before the user's files
       config.test ??= {};
@@ -76,6 +77,7 @@ export function reactNative({
           fakeTimers: config.test.fakeTimers?.toFake ? {} : { toFake: FAKE_TIMERS },
           env: {
             RNTL_RUNTIME_OPTIONS: JSON.stringify({
+              jestResolver,
               jestSetupFiles,
               packages,
               platform,

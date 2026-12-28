@@ -20,6 +20,7 @@ const CACHE_VERSION = 1;
  */
 function installRuntime({
   jest: runnerJest,
+  jestResolver,
   jestSetupFiles = [],
   packages = [],
   platform = 'ios',
@@ -32,7 +33,7 @@ function installRuntime({
   const projectRequire = nodeModule.createRequire(path.join(projectRoot, 'package.json'));
   const reactNativeRoot = findReactNativeRoot(projectRoot);
   const transform = createTransform(projectRequire, projectRoot);
-  const resolver = createResolver({ packages, platform, projectRoot });
+  const resolver = createResolver({ jestResolver, packages, platform, projectRoot });
 
   const moduleCache = new Map();
   const mockFactories = new Map();
@@ -172,12 +173,14 @@ function resolvePresetSetup(projectRequire, reactNativeRoot) {
   }
 }
 
-function createResolver({ packages, platform, projectRoot }) {
+function createResolver({ jestResolver, packages, platform, projectRoot }) {
   const reactNativeRoot = findReactNativeRoot(projectRoot);
   const extensions = ['.js', '.jsx', '.ts', '.tsx', '.json'];
   const suffixes = [`.${platform}`, '.native', ''].flatMap((variant) =>
     extensions.map((extension) => variant + extension),
   );
+  const customResolver =
+    jestResolver && nodeModule.createRequire(path.join(projectRoot, 'package.json'))(jestResolver);
   const resolutions = new Map();
   const managedFilesPattern = getManagedFilesPattern(packages);
   const isManaged = (filename) => managedFilesPattern.test(filename);
@@ -197,16 +200,29 @@ function createResolver({ packages, platform, projectRoot }) {
       return undefined;
     }
 
+    const filename = customResolver
+      ? customResolver(request, {
+          basedir: directory,
+          defaultResolver: (name, options) => findFile(name, from, options.extensions),
+          extensions: suffixes,
+          rootDir: projectRoot,
+        })
+      : findFile(request, from, suffixes);
+    return filename && isManaged(filename) ? filename : undefined;
+  }
+
+  function findFile(request, from, allowedSuffixes) {
+    const directory = path.dirname(from);
     let filename;
     if (request.startsWith('.') || path.isAbsolute(request)) {
-      filename = resolveFile(path.resolve(directory, request));
+      filename = resolveFile(path.resolve(directory, request), allowedSuffixes);
     } else if (request === 'react-native') {
       filename = path.join(reactNativeRoot, 'index.js');
     } else if (request.startsWith('react-native/')) {
       const subpath = request.slice('react-native/'.length);
       filename =
-        resolveFile(path.join(reactNativeRoot, subpath)) ??
-        resolveFile(path.join(reactNativeRoot, 'src', subpath));
+        resolveFile(path.join(reactNativeRoot, subpath), allowedSuffixes) ??
+        resolveFile(path.join(reactNativeRoot, 'src', subpath), allowedSuffixes);
     } else {
       try {
         filename = nodeModule.createRequire(from).resolve(request);
@@ -215,15 +231,15 @@ function createResolver({ packages, platform, projectRoot }) {
         return undefined;
       }
     }
-    return filename && isManaged(filename) ? filename : undefined;
+    return filename;
   }
 
-  function resolveFile(basePath) {
+  function resolveFile(basePath, allowedSuffixes) {
     if (isAsset(basePath) || isFile(basePath)) {
       return basePath;
     }
-    const filePaths = suffixes.map((suffix) => basePath + suffix);
-    const indexPaths = suffixes.map((suffix) => path.join(basePath, `index${suffix}`));
+    const filePaths = allowedSuffixes.map((suffix) => basePath + suffix);
+    const indexPaths = allowedSuffixes.map((suffix) => path.join(basePath, `index${suffix}`));
     return [...filePaths, ...indexPaths].find(isFile);
   }
 
