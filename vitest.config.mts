@@ -6,10 +6,10 @@ export default defineConfig({
   plugins: [reactNative()],
   test: {
     clearMocks: true,
-    // These tests use `@jest/globals`, or load source files again with the `require` of Jest
+    // These tests apply only to Jest: its global types, and the timers that the library finds without
+    // help from a setup file
     exclude: [
-      'src/__tests__/auto-cleanup-skip.test.tsx',
-      'src/helpers/__tests__/timers.test.ts',
+      'src/helpers/__tests__/timers-polyfill.test.ts',
       'src/matchers/__tests__/jest-globals-types.test.tsx',
     ],
     globals: true,

@@ -1,3 +1,4 @@
+import type { SnapshotSerializer } from 'bun:test';
 import { afterEach, expect, jest, mock } from 'bun:test';
 import { stripVTControlCharacters } from 'node:util';
 
@@ -16,8 +17,15 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-// Bun has no snapshot serializers, so it cannot print a rendered tree as JSX. These matchers use the
-// same formatter as Jest, to compare the snapshots in this repository.
+// The snapshots in this repository have no colors
+const withoutColors: SnapshotSerializer = {
+  print: (value) => `"${stripVTControlCharacters(value as string)}"`,
+  test: (value) => typeof value === 'string' && value !== stripVTControlCharacters(value),
+};
+expect.addSnapshotSerializer(withoutColors);
+
+// Bun prints function names and the header of a matcher in a different way than Jest. These matchers
+// use the same formatter as Jest, to compare the inline snapshots in this repository.
 expect.extend({
   toMatchInlineSnapshot: (received: unknown, snapshot: string) =>
     compare(print(received), snapshot),

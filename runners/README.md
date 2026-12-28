@@ -18,11 +18,15 @@ export default defineConfig({ plugins: [reactNative()] });
 preload = ["@testing-library/react-native/runners/bun.js"]
 ```
 
+It needs Bun 1.5.0 or later.
+
+Use `bun test --parallel` or `bun test --isolate` to give each test file its own globals, as in Jest.
+Without these options, a mock or a fake timer that a test file does not restore stays active in the
+next files.
+
 ## Tests of this repository
 
-- `pnpm test:vitest`: all tests pass. Three files that need Jest are excluded.
-- `pnpm test:bun`: 20 tests fail, because of differences in the `expect`, snapshots, timers and module
-  reset of Bun. Bun also adds two entries to the `.snap` files. Do not commit them.
+`pnpm test:vitest` and `pnpm test:bun` run all tests except two files that apply only to Jest. `auto-cleanup-skip.test.tsx` also needs isolated test files.
 
 ## Reanimated
 

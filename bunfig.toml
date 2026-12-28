@@ -1,3 +1,5 @@
 [test]
 root = "src"
+# These tests apply only to Jest, see `vitest.config.mts`
+pathIgnorePatterns = ["**/timers-polyfill.test.ts", "**/jest-globals-types.test.tsx"]
 preload = ["./runners/bun.js", "./runners/test-support/jest-global-bun.ts", "./jest-setup.ts"]

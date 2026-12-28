@@ -1,24 +1,41 @@
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 
-const { plugin } = require('bun');
+const { plugin, semver } = require('bun');
 const { afterAll, afterEach, beforeAll, expect, jest } = require('bun:test');
+
+const { plugins: snapshotPlugins } = require('pretty-format');
 
 const { connectTestRunner } = require('./connect.js');
 const { findReactNativePackages, getManagedFilesPattern } = require('./managed-packages.js');
 const { installRuntime } = require('./runtime.js');
 
+if (!semver.satisfies(Bun.version, '>=1.5.0')) {
+  throw new Error(
+    `React Native Testing Library needs Bun 1.5.0 or later, but this is ${Bun.version}.`,
+  );
+}
+
+// Print the result of `toJSON()` as JSX, as Jest and Vitest do
+expect.addSnapshotSerializer(snapshotPlugins.ReactTestComponent);
+
+// The preset of React Native implements `requestAnimationFrame` with `setTimeout`. If Bun also fakes
+// it, animations end later than in Jest.
+const { useFakeTimers } = jest;
+jest.useFakeTimers = (options) =>
+  useFakeTimers.call(jest, {
+    doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+    ...options,
+  });
+
 connectTestRunner({
   advanceTimersByTime: (ms) => void jest.advanceTimersByTime(ms),
   async advanceTimersByTimeAsync(ms) {
-    await Promise.resolve();
     // The test can go back to real timers before this line runs
     if (jest.isFakeTimers()) {
-      jest.advanceTimersByTime(ms);
+      await jest.advanceTimersByTimeAsync(ms);
     }
-    await Promise.resolve();
   },
   afterAll,
   afterEach,
@@ -45,10 +62,17 @@ const facades = (globalThis.__RNTL_BUN_FACADES__ ??= new Map());
 plugin({
   name: '@testing-library/react-native',
   setup(build) {
-    build.onLoad({ filter: /^(?!.*[\\/]node_modules[\\/]).*\.[jt]sx?$/ }, ({ path: filename }) => ({
-      contents: resolveImports(fs.readFileSync(filename, 'utf8'), filename),
-      loader: path.extname(filename).slice(1),
-    }));
+    // `require` inside the packages must get the same file, or there are two copies of a package
+    build.onResolve({ filter: /^[^./]/ }, ({ importer, path: request }) => {
+      const filename = importer && runtime.resolve(request, importer);
+      return filename ? { path: filename } : undefined;
+    });
+    build.onResolve({ filter: /^\.\.?(\/|$)/ }, ({ importer, path: request }) => {
+      const filename = importer.includes('node_modules')
+        ? undefined
+        : runtime.resolvePlatformFile(path.join(path.dirname(importer), request));
+      return filename ? { path: filename } : undefined;
+    });
     build.onLoad({ filter: runtime.assetPattern }, ({ path: filename }) => ({
       contents: `const m = ${JSON.stringify(runtime.load(filename))}; export { m as default, m as 'module.exports' };`,
       loader: 'js',
@@ -61,23 +85,6 @@ plugin({
     );
   },
 });
-
-/**
- * Changes `./Button` to `./Button.ios` if this file exists, and the name of a React Native package to
- * the file that `require` gets inside the packages. Bun does not call `onResolve` plugins for these
- * imports, and it ignores `moduleSuffixes` in `tsconfig.json`.
- */
-function resolveImports(code, importer) {
-  return code.replaceAll(
-    /(\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"])([^'"\n]+)\2/g,
-    (statement, keyword, quote, request) => {
-      const filename = request.startsWith('.')
-        ? runtime.resolvePlatformFile(path.join(path.dirname(importer), request))
-        : runtime.resolve(request, importer);
-      return filename ? keyword + JSON.stringify(filename) : statement;
-    },
-  );
-}
 
 function readList(name) {
   return process.env[name]?.split(',') ?? [];
