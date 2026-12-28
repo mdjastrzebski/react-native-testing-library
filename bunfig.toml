@@ -1,0 +1,3 @@
+[test]
+root = "src"
+preload = ["./runners/bun.js", "./runners/test-support/jest-global-bun.ts", "./jest-setup.ts"]

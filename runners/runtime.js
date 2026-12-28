@@ -1,0 +1,298 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const nodeModule = require('node:module');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const { getManagedFilesPattern } = require('./managed-packages.js');
+
+const RUNTIME_KEY = Symbol.for('@testing-library/react-native/runtime');
+const ASSET_PATTERN = /\.(bmp|gif|jpe?g|mp4|png|psd|svg|webp)$/;
+const CACHE_VERSION = 1;
+
+/**
+ * Loads React Native, and the packages built on it, as CommonJS modules in Node or Bun.
+ *
+ * It does the work that the Jest preset of React Native gets from Jest: strip Flow, resolve
+ * `.ios.js` files, and replace native modules with the mocks from the same preset.
+ */
+function installRuntime({
+  jest: runnerJest,
+  jestSetupFiles = [],
+  packages = [],
+  platform = 'ios',
+  projectRoot = process.cwd(),
+}) {
+  if (globalThis[RUNTIME_KEY]) {
+    return globalThis[RUNTIME_KEY];
+  }
+
+  const projectRequire = nodeModule.createRequire(path.join(projectRoot, 'package.json'));
+  const reactNativeRoot = findReactNativeRoot(projectRoot);
+  const transform = createTransform(projectRequire, projectRoot);
+  const resolver = createResolver({ packages, platform, projectRoot });
+
+  const moduleCache = new Map();
+  const mockFactories = new Map();
+  const mockCache = new Map();
+
+  function load(filename) {
+    if (mockFactories.has(filename)) {
+      if (!mockCache.has(filename)) {
+        mockCache.set(filename, mockFactories.get(filename)());
+      }
+      return mockCache.get(filename);
+    }
+    return loadActual(filename);
+  }
+
+  /** Loads a file that is not part of a managed package, and does not need Babel. */
+  function loadCompiled(filename) {
+    return loadActual(filename, (file) => fs.readFileSync(file, 'utf8'));
+  }
+
+  function loadActual(filename, getCode = transform) {
+    const cached = moduleCache.get(filename);
+    if (cached) {
+      return cached.exports;
+    }
+
+    const module = { exports: {}, filename, id: filename, loaded: false };
+    moduleCache.set(filename, module);
+    try {
+      evaluate(module, getCode);
+    } catch (error) {
+      moduleCache.delete(filename);
+      throw error;
+    }
+    module.loaded = true;
+    return module.exports;
+  }
+
+  function evaluate(module, getCode) {
+    const { filename } = module;
+    if (filename.endsWith('.json')) {
+      module.exports = JSON.parse(fs.readFileSync(filename, 'utf8'));
+      return;
+    }
+    if (isAsset(filename)) {
+      // Same value as `assetFileTransformer.js` in the Jest preset
+      const testUri = path.relative(path.join(reactNativeRoot, 'jest'), filename);
+      module.exports = { testUri: testUri.replaceAll('\\', '/') };
+      return;
+    }
+
+    const wrapper = vm.runInThisContext(
+      `(function (exports, require, module, __filename, __dirname, jest) {${getCode(filename)}\n})`,
+      { filename },
+    );
+    const require = createRequire(filename);
+    const jest = createJestObject(filename);
+    wrapper.call(
+      module.exports,
+      module.exports,
+      require,
+      module,
+      filename,
+      path.dirname(filename),
+      jest,
+    );
+  }
+
+  function createRequire(from, loadFile = load) {
+    const nativeRequire = nodeModule.createRequire(from);
+    const require = (request) => {
+      const filename = resolver.resolve(request, from);
+      return filename ? loadFile(filename) : nativeRequire(request);
+    };
+    require.resolve = (request) =>
+      resolver.resolve(request, from) ?? nativeRequire.resolve(request);
+    return require;
+  }
+
+  // The part of the `jest` object that setup files and mocks of React Native packages use
+  function createJestObject(from) {
+    const require = createRequire(from);
+    const requireActual = createRequire(from, loadActual);
+    return {
+      ...runnerJest,
+      now: () => Date.now(),
+      requireActual,
+      requireMock: require,
+      mock(request, factory) {
+        const filename = resolver.resolve(request, from);
+        // Other packages, such as `prettier`, do not load through this runtime
+        if (filename) {
+          mockFactories.set(
+            filename,
+            factory ?? (() => automock(loadActual(filename), runnerJest.fn)),
+          );
+          mockCache.delete(filename);
+        }
+      },
+    };
+  }
+
+  const runtime = {
+    assetPattern: ASSET_PATTERN,
+    isManaged: resolver.isManaged,
+    load,
+    loadCompiled,
+    reactNativeRoot,
+    require: createRequire(path.join(projectRoot, 'package.json')),
+    resolve: resolver.resolve,
+    resolvePlatformFile: resolver.resolvePlatformFile,
+  };
+  globalThis[RUNTIME_KEY] = runtime;
+
+  runtime.require(resolvePresetSetup(projectRequire, reactNativeRoot));
+  for (const setupFile of jestSetupFiles) {
+    // A setup file of the project also gets the `jest` object, so it can mock packages
+    loadActual(runtime.require.resolve(setupFile));
+  }
+  return runtime;
+}
+
+function findReactNativeRoot(projectRoot) {
+  const projectRequire = nodeModule.createRequire(path.join(projectRoot, 'package.json'));
+  return path.dirname(projectRequire.resolve('react-native/package.json'));
+}
+
+function resolvePresetSetup(projectRequire, reactNativeRoot) {
+  try {
+    const presetRoot = path.dirname(
+      projectRequire.resolve('@react-native/jest-preset/package.json'),
+    );
+    return path.join(presetRoot, 'jest/setup.js');
+  } catch {
+    // Before the preset became a separate package, it was a part of `react-native`
+    return path.join(reactNativeRoot, 'jest/setup.js');
+  }
+}
+
+function createResolver({ packages, platform, projectRoot }) {
+  const reactNativeRoot = findReactNativeRoot(projectRoot);
+  const extensions = ['.js', '.jsx', '.ts', '.tsx', '.json'];
+  const suffixes = [`.${platform}`, '.native', ''].flatMap((variant) =>
+    extensions.map((extension) => variant + extension),
+  );
+  const resolutions = new Map();
+  const managedFilesPattern = getManagedFilesPattern(packages);
+  const isManaged = (filename) => managedFilesPattern.test(filename);
+
+  /** Returns the file to load through the runtime, or `undefined` for a module that the runner loads. */
+  function resolve(request, from) {
+    const directory = path.dirname(from);
+    const key = `${directory}\0${request}`;
+    if (!resolutions.has(key)) {
+      resolutions.set(key, resolveUncached(request, from, directory));
+    }
+    return resolutions.get(key);
+  }
+
+  function resolveUncached(request, from, directory) {
+    if (nodeModule.isBuiltin(request)) {
+      return undefined;
+    }
+
+    let filename;
+    if (request.startsWith('.') || path.isAbsolute(request)) {
+      filename = resolveFile(path.resolve(directory, request));
+    } else if (request === 'react-native') {
+      filename = path.join(reactNativeRoot, 'index.js');
+    } else if (request.startsWith('react-native/')) {
+      const subpath = request.slice('react-native/'.length);
+      filename =
+        resolveFile(path.join(reactNativeRoot, subpath)) ??
+        resolveFile(path.join(reactNativeRoot, 'src', subpath));
+    } else {
+      try {
+        filename = nodeModule.createRequire(from).resolve(request);
+      } catch {
+        // The native `require` reports the error
+        return undefined;
+      }
+    }
+    return filename && isManaged(filename) ? filename : undefined;
+  }
+
+  function resolveFile(basePath) {
+    if (isAsset(basePath) || isFile(basePath)) {
+      return basePath;
+    }
+    const filePaths = suffixes.map((suffix) => basePath + suffix);
+    const indexPaths = suffixes.map((suffix) => path.join(basePath, `index${suffix}`));
+    return [...filePaths, ...indexPaths].find(isFile);
+  }
+
+  /** Finds a file such as `Button.ios.tsx` in the source code of the user. */
+  function resolvePlatformFile(basePath) {
+    const suffix = suffixes.find(
+      (candidate) => !extensions.includes(candidate) && isFile(basePath + candidate),
+    );
+    return suffix && basePath + suffix;
+  }
+
+  return { isManaged, resolve, resolvePlatformFile };
+}
+
+function createTransform(projectRequire, projectRoot) {
+  const presetPath = projectRequire.resolve('@react-native/babel-preset');
+  const versions = [
+    CACHE_VERSION,
+    projectRequire('@react-native/babel-preset/package.json').version,
+    projectRequire('@babel/core/package.json').version,
+  ].join('-');
+  const cacheRoot = path.join(projectRoot, 'node_modules/.cache/@testing-library/react-native');
+  fs.mkdirSync(cacheRoot, { recursive: true });
+  let babel;
+
+  return function transform(filename) {
+    const { mtimeMs, size } = fs.statSync(filename);
+    const key = crypto
+      .createHash('sha1')
+      .update(`${versions}\0${filename}\0${mtimeMs}\0${size}`)
+      .digest('hex');
+    const cachePath = path.join(cacheRoot, `${key}.js`);
+    try {
+      return fs.readFileSync(cachePath, 'utf8');
+    } catch {
+      // Not in the cache yet
+    }
+
+    babel ??= projectRequire('@babel/core');
+    const { code } = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
+      babelrc: false,
+      compact: false,
+      configFile: false,
+      filename,
+      presets: [presetPath],
+    });
+    const temporaryPath = `${cachePath}.${process.pid}`;
+    fs.writeFileSync(temporaryPath, code);
+    fs.renameSync(temporaryPath, cachePath);
+    return code;
+  };
+}
+
+function automock(value, fn) {
+  if (typeof value === 'function') {
+    return fn();
+  }
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  return Object.fromEntries(Object.keys(value).map((key) => [key, automock(value[key], fn)]));
+}
+
+function isAsset(filename) {
+  return ASSET_PATTERN.test(filename);
+}
+
+function isFile(filename) {
+  return fs.statSync(filename, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+module.exports = { createResolver, installRuntime, RUNTIME_KEY };

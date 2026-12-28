@@ -27,6 +27,8 @@
     "test:ci": "jest --maxWorkers=2",
     "test:ci:coverage": "jest --maxWorkers=2 --collectCoverage=true",
     "test:package": "jest --config jest.package.config.js && tsc -p package-tests/tsconfig.json",
+    "test:vitest": "vitest run",
+    "test:bun": "bun test --parallel --timeout 20000",
     "test:codemods": "node scripts/test-codemods.mjs",
     "docs:generate": "node scripts/generate-package-docs.mjs",
     "docs:check": "pnpm docs:generate && git diff --exit-code -- docs",
@@ -51,7 +53,9 @@
     "/pure.js",
     "/pure.d.ts",
     "/dont-cleanup-after-each.js",
-    "docs/"
+    "docs/",
+    "runners/*.js",
+    "runners/*.mjs"
   ],
   "dependencies": {
     "jest-matcher-utils": "^30.4.1",
@@ -95,7 +99,9 @@
     "tsdown": "^0.23.13",
     "tsrs": "^7.1.0",
     "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
