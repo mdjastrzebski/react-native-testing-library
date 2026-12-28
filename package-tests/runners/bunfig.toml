@@ -1,0 +1,2 @@
+[test]
+preload = ["./runners/test-support/bun-setup.ts"]

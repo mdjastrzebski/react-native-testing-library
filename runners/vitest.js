@@ -1,9 +1,12 @@
-import { fileURLToPath } from 'node:url';
+'use strict';
 
-import managedPackages from './managed-packages.js';
-import runtime from './runtime.js';
+const nodeModule = require('node:module');
+const path = require('node:path');
 
-const SETUP_FILE = fileURLToPath(new URL('./vitest-setup.mjs', import.meta.url));
+const { findReactNativePackages, getManagedFilesPattern } = require('./managed-packages.js');
+const { createResolver } = require('./runtime.js');
+
+const SETUP_FILE = path.join(__dirname, 'vitest-setup.mjs');
 const ASSET_PATTERN = /\.(bmp|gif|jpe?g|mp4|png|psd|svg|webp)$/;
 const ASSET_PREFIX = '\0react-native-asset:';
 const EXTENSIONS = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
@@ -20,19 +23,18 @@ const FAKE_TIMERS = [
   'Date',
 ];
 
-/**
- * Vitest plugin that runs React Native tests in Node.
- *
- * @param {{ jestResolver?: string, jestSetupFiles?: string[], packages?: string[], platform?: 'ios' | 'android' }} [options]
- * `packages` adds packages that the plugin does not find: it finds each package with a peer
- * dependency on `react-native`. `jestSetupFiles` are the Jest setup files of these packages.
- */
-export function reactNative({
+function reactNative({
   jestResolver,
   jestSetupFiles = [],
   packages: extraPackages = [],
   platform = 'ios',
 } = {}) {
+  if (!nodeModule.registerHooks) {
+    throw new Error(
+      `React Native Testing Library needs Node.js 22.15.0 or later to run in Vitest, but this is ${process.version}.`,
+    );
+  }
+
   let resolver;
 
   return {
@@ -58,8 +60,8 @@ export function reactNative({
     },
     config(config) {
       const projectRoot = config.root ?? process.cwd();
-      const packages = [...managedPackages.findReactNativePackages(projectRoot), ...extraPackages];
-      resolver = runtime.createResolver({ jestResolver, packages, platform, projectRoot });
+      const packages = [...findReactNativePackages(projectRoot), ...extraPackages];
+      resolver = createResolver({ jestResolver, packages, platform, projectRoot });
 
       // Vite adds the returned arrays at the end, but this setup file must run before the user's files
       config.test ??= {};
@@ -86,7 +88,7 @@ export function reactNative({
           },
           server: {
             deps: {
-              external: [managedPackages.getManagedFilesPattern(packages)],
+              external: [getManagedFilesPattern(packages)],
             },
           },
         },
@@ -94,3 +96,5 @@ export function reactNative({
     },
   };
 }
+
+module.exports = { reactNative };

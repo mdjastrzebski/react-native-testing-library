@@ -117,7 +117,7 @@ function installRuntime({
   function createJestObject(from) {
     const require = createRequire(from);
     const requireActual = createRequire(from, loadActual);
-    return {
+    const jest = {
       ...runnerJest,
       now: () => Date.now(),
       requireActual,
@@ -132,8 +132,10 @@ function installRuntime({
           );
           mockCache.delete(filename);
         }
+        return jest;
       },
     };
+    return jest;
   }
 
   const runtime = {
@@ -162,15 +164,15 @@ function findReactNativeRoot(projectRoot) {
 }
 
 function resolvePresetSetup(projectRequire, reactNativeRoot) {
-  try {
-    const presetRoot = path.dirname(
-      projectRequire.resolve('@react-native/jest-preset/package.json'),
-    );
-    return path.join(presetRoot, 'jest/setup.js');
-  } catch {
-    // Before the preset became a separate package, it was a part of `react-native`
-    return path.join(reactNativeRoot, 'jest/setup.js');
+  // Before the preset became a separate package, it was a part of `react-native`
+  const setupFile = path.join(reactNativeRoot, 'jest/setup.js');
+  if (isFile(setupFile)) {
+    return setupFile;
   }
+  return path.join(
+    path.dirname(projectRequire.resolve('@react-native/jest-preset/package.json')),
+    'jest/setup.js',
+  );
 }
 
 function createResolver({ jestResolver, packages, platform, projectRoot }) {

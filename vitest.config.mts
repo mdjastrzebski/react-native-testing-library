@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-import { reactNative } from './runners/vitest.mjs';
+import { reactNative } from './vitest.js';
 
 export default defineConfig({
   plugins: [reactNative()],
